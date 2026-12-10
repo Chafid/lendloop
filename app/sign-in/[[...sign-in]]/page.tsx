@@ -1,9 +1,12 @@
+import { Suspense } from "react";
 import { SignIn } from "@clerk/nextjs";
 
 export default function SignInPage() {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
-      <SignIn forceRedirectUrl="/dashboard" />
+      <Suspense fallback={<div className="text-sm text-slate-500">Loading sign-in...</div>}>
+        <SignIn forceRedirectUrl="/dashboard" />
+      </Suspense>
     </main>
   );
 }
