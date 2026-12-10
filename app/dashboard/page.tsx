@@ -58,6 +58,8 @@ function AdminModerationTab() {
   const toggleTrustedLender = useMutation(api.users.toggleTrustedLender);
   const removeTool = useMutation(api.tools.remove);
   const markReturned = useMutation(api.loans.markReturned);
+  const triggerOverdueSweep = useMutation(api.automation.triggerOverdueSweep);
+  const [sweepNotice, setSweepNotice] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -257,9 +259,30 @@ function AdminModerationTab() {
         </div>
 
         <div className="mt-6 border-t border-slate-100 pt-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Recent n8n Automation Logs ({adminData?.logs.length ?? 0})
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Recent n8n Automation Logs ({adminData?.logs.length ?? 0})
+            </h3>
+            <button
+              type="button"
+              onClick={async () => {
+                setError(null);
+                setSweepNotice(null);
+                try {
+                  await triggerOverdueSweep({});
+                  setSweepNotice("Overdue sweep scheduled! Check Mailpit (port 8025) and the audit log below.");
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Sweep failed");
+                }
+              }}
+              className="rounded-md bg-purple-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-800"
+            >
+              Run Overdue Reminder Sweep Now
+            </button>
+          </div>
+          {sweepNotice && (
+            <p className="mt-2 text-xs font-medium text-emerald-700">{sweepNotice}</p>
+          )}
           {adminData?.logs.length === 0 ? (
             <p className="mt-2 text-xs text-slate-400">
               No automation callbacks recorded yet (wired in Phase 3).

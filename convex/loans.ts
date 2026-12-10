@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { requireAdmin, requireOwnerOrAdmin, requireUser } from "./lib/auth";
 
 export const requestBorrow = mutation({
@@ -50,7 +51,10 @@ export const requestBorrow = mutation({
       status: "pending",
     });
 
-    // Phase 3 hook: schedule n8n borrow-request webhook notification here
+    await ctx.scheduler.runAfter(0, internal.automation.notifyBorrowRequest, {
+      loanId,
+    });
+
     return loanId;
   },
 });
@@ -84,7 +88,6 @@ export const respondToRequest = mutation({
     await ctx.db.patch(loan._id, { status: "approved" });
     await ctx.db.patch(tool._id, { isAvailable: false });
 
-    // Automatically decline competing pending requests for the same tool
     const competingLoans = await ctx.db
       .query("loans")
       .withIndex("by_tool", (q) => q.eq("toolId", tool._id))
