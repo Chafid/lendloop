@@ -1,0 +1,155 @@
+{
+  "name": "LendLoop Notifications & Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request",
+        "options": {}
+      },
+      "id": "48f2933a-4d90-4f04-9606-af7e65801dcc",
+      "name": "Convex Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        32
+      ],
+      "webhookId": "fbd21e59-3022-4fcb-ba4f-e5fb250ade72"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "secret-check",
+              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b975fb3f-d00a-45d9-9b85-796b8eafe56a",
+      "name": "Verify Webhook Secret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@lendloop.local",
+        "toEmail": "={{ $json.body.recipientEmail }}",
+        "subject": "={{ $json.body.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.body.text }}",
+        "options": {}
+      },
+      "id": "fd0963c9-8091-4948-a013-6a8a538038e8",
+      "name": "Send Email via Mailpit",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        112,
+        -32
+      ],
+      "webhookId": "946da4e9-bb44-4c41-9bfd-60a6fd1d7715",
+      "credentials": {
+        "smtp": {
+          "id": "0kro8Wmhp2of6PM0",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_SITE_URL + '/webhooks/n8n-callback' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ loanId: $('Convex Webhook').item.json.body.loanId, idempotencyKey: $('Convex Webhook').item.json.body.idempotencyKey, type: $('Convex Webhook').item.json.body.event, message: 'Email sent to ' + $('Convex Webhook').item.json.body.recipientEmail + ' (' + $('Convex Webhook').item.json.body.subject + ')' }) }}",
+        "options": {}
+      },
+      "id": "f154c3ce-9a38-40cf-b14e-e741c8ade5ea",
+      "name": "Log Callback to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        352,
+        -32
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Convex Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Webhook Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Webhook Secret": {
+      "main": [
+        [
+          {
+            "node": "Send Email via Mailpit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email via Mailpit": {
+      "main": [
+        [
+          {
+            "node": "Log Callback to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "070d2bd5-6e5c-4eb3-b0df-7a18d7eba166",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5451011aac94b2441f2bf69baa1df22256173f8e8fa634d452d4a6036dca782f"
+  },
+  "nodeGroups": [],
+  "id": "gYgpYkFfUXYebBMt",
+  "tags": []
+}
