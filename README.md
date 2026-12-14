@@ -25,6 +25,7 @@ LendLoop is a full-stack neighborhood tool-lending platform built with **Next.js
 - **Automation & Local SMTP:** Docker Compose running `n8nio/n8n` (port `5678`) and `axllent/mailpit` (SMTP `1025`, Web UI `8025`)
 
 ### Automation Lifecycle
+
 1. **Borrow Request:** Borrower submits dates via `loans:requestBorrow` → Convex inserts a `pending` loan and schedules `internal.automation.notifyBorrowRequest` → n8n verifies `x-webhook-secret`, sends an email to the lender via Mailpit, and calls `POST /webhooks/n8n-callback` → Convex records the event in `automationLogs` using an idempotency key.
 2. **Overdue Reminder:** Daily cron (`convex/crons.ts`) or admin sweep triggers `internal.automation.checkOverdueLoans` → Convex queries approved loans where `endDate < today` and `lastReminderAt` is older than 24 hours → n8n emails the borrower via Mailpit and records the callback in Convex.
 
@@ -102,6 +103,7 @@ LendLoop is a full-stack neighborhood tool-lending platform built with **Next.js
 3. Toggle the workflow to Active / Published.
 
 ## Verification & Demo Walkthrough
+
 1. Create an Admin Account & Seed Demo Data:
     - Sign up at http://localhost:3000/sign-up (e.g., admin+clerk_test@example.com with verification code 424242).
     - Promote your account and seed sample tools and an overdue loan:
@@ -120,6 +122,7 @@ LendLoop is a full-stack neighborhood tool-lending platform built with **Next.js
     - Non-admin accounts cannot see the Admin Moderation tab, and direct calls to users:toggleTrustedLender or loans:listAllAdmin throw ConvexError: Forbidden: admin role required.
 
 ## Project Structure
+
 ```Plaintext
 lendloop/
 ├── app/
@@ -149,3 +152,16 @@ lendloop/
 └── .env.example                    # Environment variable template
 ```
     
+## Security & Data-Minimization Rationale
+
+- **Defense-in-Depth RBAC:** Next.js `middleware.ts` protects `/dashboard(.*)` at the edge, while every Convex query and mutation enforces authorization server-side via `requireUser`, `requireOwnerOrAdmin`, and `requireAdmin` (`convex/lib/auth.ts`). Privilege promotion (`users:promoteByEmail`) is restricted to an `internalMutation` so it cannot be invoked from client browsers.
+- **Data Minimization:** LendLoop stores only the minimum attributes required to coordinate tool loans (`clerkId`, `email`, `name`, `role`, and `isTrustedLender`). Passwords, session tokens, and MFA factors remain isolated inside Clerk, and public tool queries (`tools:listPublic`) expose only the owner's display name and trusted status—never their email address—until a borrow request is active between borrower and lender.
+- **Webhook & Callback Integrity:** Outbound Convex-to-n8n requests and inbound n8n-to-Convex callbacks (`/webhooks/n8n-callback`) authenticate via a shared `x-webhook-secret` header and deduplicate events using deterministic `idempotencyKey` values indexed in `automationLogs`.
+
+---
+
+## Production Deployment Strategy
+
+1. **Frontend & Auth:** Deploy the Next.js App Router frontend to **Vercel**, switching Clerk from development keys (`pk_test_...`) to production keys (`pk_live_...`) with a custom domain and production `convex` JWT template.
+2. **Backend & Scheduled Jobs:** Promote the Convex deployment from local to **Convex Cloud** (`npx convex deploy`), setting production `CLERK_JWT_ISSUER_DOMAIN`, `N8N_WEBHOOK_URL`, and `N8N_WEBHOOK_SECRET` environment variables so queries, mutations, HTTP callbacks, and the daily overdue cron run with managed high availability.
+3. **Automation & Transactional Email:** Host **n8n** on a dedicated container service (such as Railway, Render, or a hardened VPS behind TLS) with encrypted credential storage, and replace local Mailpit SMTP with a production transactional email provider (such as Resend, Postmark, or Amazon SES) with SPF/DKIM domain verification.
