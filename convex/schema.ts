@@ -8,7 +8,9 @@ export default defineSchema({
     name: v.string(),
     role: v.union(v.literal("user"), v.literal("admin")),
     isTrustedLender: v.boolean(),
-  }).index("by_clerk_id", ["clerkId"]),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_email", ["email"]),
 
   tools: defineTable({
     ownerId: v.id("users"),

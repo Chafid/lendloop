@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { useAuth, UserButton } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
@@ -18,6 +18,7 @@ const CATEGORIES = [
 ];
 
 export default function HomePage() {
+  const { isLoaded, isSignedIn } = useAuth();
   const tools = useQuery(api.tools.listPublic);
   const me = useQuery(api.users.me);
   const requestBorrow = useMutation(api.loans.requestBorrow);
@@ -109,30 +110,34 @@ export default function HomePage() {
           </div>
 
           <nav className="flex items-center gap-3">
-            <SignedOut>
-              <Link
-                href="/sign-in"
-                className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/sign-up"
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
-              >
-                Join Neighborhood
-              </Link>
-            </SignedOut>
+            {isLoaded && !isSignedIn && (
+              <>
+                <Link
+                  href="/sign-in"
+                  className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/sign-up"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+                >
+                  Join Neighborhood
+                </Link>
+              </>
+            )}
 
-            <SignedIn>
-              <Link
-                href="/dashboard"
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
-              >
-                My Dashboard
-              </Link>
-              <UserButton />
-            </SignedIn>
+            {isLoaded && isSignedIn && (
+              <>
+                <Link
+                  href="/dashboard"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+                >
+                  My Dashboard
+                </Link>
+                <UserButton />
+              </>
+            )}
           </nav>
         </div>
       </header>
@@ -284,7 +289,7 @@ export default function HomePage() {
                               required
                               value={startDate}
                               onChange={(e) => setStartDate(e.target.value)}
-                              className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
                             />
                           </label>
                           <label className="block text-xs font-medium text-slate-700">
@@ -294,7 +299,7 @@ export default function HomePage() {
                               required
                               value={endDate}
                               onChange={(e) => setEndDate(e.target.value)}
-                              className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900"
                             />
                           </label>
                         </div>
@@ -317,41 +322,37 @@ export default function HomePage() {
                       </form>
                     ) : (
                       <div className="mt-3">
-                        <SignedOut>
+                        {!isSignedIn ? (
                           <Link
                             href="/sign-in"
                             className="block w-full rounded-lg border border-slate-300 py-2 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
                           >
                             Sign in to borrow
                           </Link>
-                        </SignedOut>
-
-                        <SignedIn>
-                          {isOwnTool ? (
-                            <span className="block w-full rounded-lg bg-slate-100 py-2 text-center text-xs font-medium text-slate-500">
-                              Listed by you
-                            </span>
-                          ) : tool.isAvailable ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFeedback(null);
-                                setBorrowingToolId(tool._id);
-                              }}
-                              className="w-full rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                            >
-                              Request to Borrow
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled
-                              className="w-full cursor-not-allowed rounded-lg bg-slate-100 py-2 text-xs font-medium text-slate-400"
-                            >
-                              Currently Borrowed
-                            </button>
-                          )}
-                        </SignedIn>
+                        ) : isOwnTool ? (
+                          <span className="block w-full rounded-lg bg-slate-100 py-2 text-center text-xs font-medium text-slate-500">
+                            Listed by you
+                          </span>
+                        ) : tool.isAvailable ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFeedback(null);
+                              setBorrowingToolId(tool._id);
+                            }}
+                            className="w-full rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            Request to Borrow
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full cursor-not-allowed rounded-lg bg-slate-100 py-2 text-xs font-medium text-slate-400"
+                          >
+                            Currently Borrowed
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
